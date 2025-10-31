@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fastlinks Courier Company - Track Your Shipment</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --primary: #EF4444; /* Red 500 */
+            --secondary: #FDE047; /* Yellow 200 */
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f8f8;
+        }
+        /* Custom Timeline Styling */
+        .tracking-timeline-item {
+            position: relative;
+            padding-left: 20px;
+            border-left: 2px solid #ddd;
+            margin-bottom: 24px;
+        }
+        .tracking-timeline-item:last-child {
+            border-left: none;
+            padding-bottom: 0;
+            margin-bottom: 0;
+        }
+        .tracking-timeline-dot {
+            position: absolute;
+            left: -10px;
+            top: 0;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: white;
+            border: 4px solid var(--primary);
+            z-index: 10;
+        }
+        .tracking-timeline-item.active .tracking-timeline-dot {
+            background-color: var(--primary);
+            border-color: var(--primary);
+        }
+        .tracking-timeline-item.delivered .tracking-timeline-dot {
+            background-color: #10B981; /* Green 500 */
+            border-color: #10B981;
+        }
+        .status-header {
+            color: var(--primary);
+            font-weight: 700;
+        }
+        .delivered .status-header {
+            color: #10B981;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Modal Template (Used instead of alert/confirm) -->
+    <div id="custom-modal" class="fixed inset-0 bg-gray-900 bg-opacity-75 z-50 hidden flex items-center justify-center p-4" onclick="this.classList.add('hidden')">
+        <div class="bg-white rounded-xl p-6 w-full max-w-sm shadow-2xl" onclick="event.stopPropagation()">
+            <h3 class="text-xl font-bold mb-3 text-red-600 flex items-center">
+                <i data-lucide="alert-triangle" class="w-6 h-6 mr-2"></i>
+                <span id="modal-title">Error</span>
+            </h3>
+            <p id="modal-message" class="text-gray-700 mb-4"></p>
+            <button onclick="document.getElementById('custom-modal').classList.add('hidden')" class="w-full bg-red-500 hover:bg-red-600 text-white font-semibold py-2 rounded-lg transition duration-200">Close</button>
+        </div>
+    </div>
+    <!-- End Modal -->
+
+    <!-- Header -->
+    <header class="bg-white shadow-md sticky top-0 z-40">
+        <div class="container mx-auto p-4 flex justify-between items-center max-w-7xl">
+            <a href="#" id="homeLink" onclick="event.preventDefault(); switchView('tracking')" class="flex items-center space-x-2">
+                <i data-lucide="package" class="w-8 h-8 text-red-500"></i>
+                <!-- Company Name: Fastlinks Courier Company -->
+                <span class="text-2xl font-bold text-gray-800">Fast<span class="text-red-500">links</span></span>
+            </a>
+            <nav class="flex space-x-4 md:space-x-6 items-center">
+                <a href="#" class="text-gray-600 hover:text-red-500 font-medium transition duration-200 hidden md:block" onclick="event.preventDefault(); switchView('tracking')">Track</a>
+                <a href="#services" class="text-gray-600 hover:text-red-500 font-medium transition duration-200 hidden md:block">Services</a>
+                <a href="#" id="adminLink" onclick="event.preventDefault(); switchView('admin')" class="text-gray-600 hover:text-red-500 font-medium transition duration-200">Admin</a>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow">
+        
+        <!-- --- PUBLIC TRACKING VIEW --- -->
+        <div id="trackingView">
+            <!-- Hero & Tracking Section -->
+            <section id="tracking" class="bg-red-500 text-white py-16 md:py-24 shadow-inner">
+                <div class="container mx-auto px-4 max-w-3xl text-center">
+                    <h1 class="text-4xl md:text-5xl font-extrabold mb-4 leading-tight">Fast, Reliable, Global Delivery.</h1>
+                    <p class="text-lg md:text-xl mb-8 opacity-90">Enter your tracking number below to get the latest status of your shipment.</p>
+                    
+                    <div class="bg-white p-4 md:p-6 rounded-xl shadow-2xl">
+                        <div class="flex flex-col md:flex-row space-y-3 md:space-y-0 md:space-x-3">
+                            <input type="text" id="trackingNumberInput" placeholder="Enter Tracking Number (e.g., TRACK123)"
+                                class="flex-grow p-3 text-gray-800 border border-gray-300 rounded-lg focus:ring-red-500 focus:border-red-500 shadow-sm"
+                                onkeypress="if(event.key === 'Enter') trackShipment()">
+                            <button onclick="trackShipment()" id="trackButton"
+                                    class="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-6 rounded-lg shadow-md transition duration-300 transform hover:scale-[1.01] flex items-center justify-center">
+                                    <i data-lucide="search" class="w-5 h-5 mr-2"></i>
+                                    <span id="trackButtonText">Track Shipment</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Tracking Results Area -->
+            <section class="container mx-auto p-4 md:p-8 max-w-4xl min-h-[300px]">
+                <div id="trackingResultContainer" class="hidden bg-white p-6 md:p-8 rounded-xl shadow-lg border-t-4 border-red-500">
+                    <h2 class="text-3xl font-bold text-gray-800 mb-6 border-b pb-3">Shipment Status</h2>
+                    
+                    <div id="trackingSummary" class="mb-6 grid grid-cols-2 gap-4 text-sm">
+                        <!-- Summary details will be inserted here -->
+                    </div>
+
+                    <div id="trackingTimeline" class="relative">
+                        <!-- Timeline items will be inserted here -->
+                    </div>
+
+                    <p id="trackingMessage" class="mt-6 text-center text-lg font-medium"></p>
+                </div>
+
+                <!-- Initial State / Error Message -->
+                <div id="initialMessage" class="text-center py-12 text-gray-500">
+                    <i data-lucide="package-search" class="w-16 h-16 mx-auto mb-4 text-gray-300"></i>
+                    <p class="text-lg">Your tracking results will appear here after search.</p>
+                    <p class="text-sm mt-2">Try one of the mock IDs: **TRACK123**, **SHIP456**, **DELIVERED789**.</p>
+                </div>
+            </section>
+        </div>
+
+
+        <!-- --- ADMIN PANEL VIEW --- -->
+        <div id="adminView" class="hidden">
+            <section id="admin" class="py-12 md:py-16 bg-gray-100">
+                <div class="container mx-auto px-4 max-w-7xl">
+                    <h2 class="text-3xl font-extrabold text-gray-800 text-center mb-8 flex items-center justify-center">
+                        <i data-lucide="shield" class="w-8 h-8 mr-3 text-red-500"></i>
+                        Admin Management Panel
+                    </h2>
+
+                    <!-- Admin Login -->
+                    <div id="adminLoginContainer" class="max-w-md mx-auto bg-white p-8 rounded-xl shadow-2xl">
+                        <h3 class="text-xl font-bold mb-4 text-gray-700">Login Required</h3>
+                        <p class="text-sm text-gray-500 mb-4">Mock Password: <strong>admin123</strong></p>
+                        <input type="password" id="adminPassword" placeholder="Enter Admin Password"
+                            class="w-full p-3 mb-4 text-gray-800 border border-gray-300 rounded-lg focus:ring-red-500 focus:border-red-500"
+                            onkeypress="if(event.key === 'Enter') adminLogin()">
+                        <button onclick="adminLogin()"
+                                class="w-full bg-red-600 hover:bg-red-700 text-white font-bold py-3 rounded-lg transition duration-300">
+                                Access Panel
+                        </button>
+                    </div>
+                    
+                    <!-- Admin Dashboard (Hidden until login) -->
+                    <div id="adminDashboard" class="hidden">
+
+                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                            
+                            <!-- Col 1: Create New Shipment -->
+                            <div class="lg:col-span-1 bg-white p-6 rounded-xl shadow-lg h-fit border-t-4 border-red-500">
+                                <h3 class="text-2xl font-bold mb-4 text-gray-700 flex items-center">
+                                    <i data-lucide="plus-square" class="w-6 h-6 mr-2"></i>
+                                    Create Shipment
+                                </h3>
+                                <input type="text" id="newTrackingId" placeholder="New Tracking ID (e.g., NEW444)" class="w-full p-3 mb-3 border rounded-lg">
+                                <input type="text" id="newOrigin" placeholder="Origin City, State" class="w-full p-3 mb-3 border rounded-lg">
+                                <input type="text" id="newDestination" placeholder="Destination City, State" class="w-full p-3 mb-3 border rounded-lg">
+                                <input type="date" id="newExpectedDelivery" class="w-full p-3 mb-3 border rounded-lg">
+                                <select id="newStatus" class="w-full p-3 mb-4 border rounded-lg bg-white">
+                                    <option value="Pending">Pending</option>
+                                    <option value="In Transit">In Transit</option>
+                                    <option value="Out for Delivery">Out for Delivery</option>
+                                    <option value="Delivered">Delivered</option>
+                                </select>
+                                <button onclick="createShipment()"
+                                        class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-lg transition duration-300">
+                                        Create New Tracking
+                                </button>
+                            </div>
+
+                            <!-- Col 2 & 3: Manage Existing Shipments -->
+                            <div class="lg:col-span-2">
+                                <h3 class="text-2xl font-bold mb-4 text-gray-700 flex items-center">
+                                    <i data-lucide="list-checks" class="w-6 h-6 mr-2"></i>
+                                    Manage Shipments
+                                </h3>
+                                
+                                <div id="shipmentsList" class="space-y-4">
+                                    <!-- Shipment cards will be rendered here -->
+                                    <div class="text-center p-10 bg-white rounded-xl shadow-lg text-gray-500" id="loadingShipments">
+                                        <i data-lucide="loader-2" class="w-8 h-8 mx-auto animate-spin mb-2"></i>
+                                        Loading shipments...
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                    
+                </div>
+            </section>
+        </div>
+        
+        <!-- Services Section (Visible in both views for context) -->
+        <section id="services" class="bg-gray-50 py-12 md:py-16">
+            <div class="container mx-auto px-4 max-w-7xl">
+                <h2 class="text-3xl font-extrabold text-gray-800 text-center mb-10">Our Services</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    
+                    <!-- Service Card 1 -->
+                    <div class="bg-white p-6 rounded-xl shadow-lg hover:shadow-xl transition duration-300 border-t-4 border-red-500">
+                        <i data-lucide="truck" class="w-8 h-8 text-red-500 mb-4"></i>
+                        <h3 class="text-xl font-bold mb-2 text-gray-800">Express Delivery</h3>
+                        <p class="text-gray-600">Get your parcels delivered within 24-48 hours locally and internationally. Speed guaranteed.</p>
+                    </div>
+
+                    <!-- Service Card 2 -->
+                    <div class="bg-white p-6 rounded-xl shadow-lg hover:shadow-xl transition duration-300 border-t-4 border-red-500">
+                        <i data-lucide="plane" class="w-8 h-8 text-red-500 mb-4"></i>
+                        <h3 class="text-xl font-bold mb-2 text-gray-800">Air Cargo</h3>
+                        <p class="text-gray-600">Secure and efficient air freight services for large, heavy, or sensitive shipments across continents.</p>
+                    </div>
+
+                    <!-- Service Card 3 -->
+                    <div class="bg-white p-6 rounded-xl shadow-lg hover:shadow-xl transition duration-300 border-t-4 border-red-500">
+                        <i data-lucide="warehouse" class="w-8 h-8 text-red-500 mb-4"></i>
+                        <h3 class="text-xl font-bold mb-2 text-gray-800">Warehousing & Fulfillment</h3>
+                        <p class="text-gray-600">Complete logistics solutions, including storage, inventory management, and last-mile delivery.</p>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+
+    </main>
+
+    <!-- Footer -->
+    <footer id="contact" class="bg-gray-800 text-white py-8 mt-10">
+        <div class="container mx-auto px-4 max-w-7xl text-center md:text-left">
+            <div class="border-t border-gray-700 mt-8 pt-4 text-center text-sm text-gray-500">
+                <!-- Company Name: Fastlinks Courier Company -->
+                &copy; 2025 Fastlinks Courier Company. All rights reserved. (Current User ID: <span id="currentUserId">N/A</span>)
+            </div>
+        </div>
+    </footer>
+
+    <!-- Firebase Scripts -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, collection, query, where, getDocs, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Set Firebase Log Level for debugging
+        setLogLevel('debug');
+
+        // Global Firebase Variables (Provided by Canvas)
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+        
+        const ADMIN_PASSWORD = "admin123"; // Hardcoded Admin Password for this example
+
+        let db;
+        let auth;
+        let userId = 'anon_user'; // Default placeholder until authenticated
+        const collectionPath = `artifacts/${appId}/public/data/shipments`;
+        let isAuthenticated = false; // Track admin login status
+
+        // Mock Data for initial setup
+        const MOCK_SHIPMENTS = [
+            { id: "TRACK123", trackingId: "TRACK123", status: "In Transit", origin: "Los Angeles, CA, USA", destination: "New York, NY, USA", expectedDelivery: "2025-11-05", events: [{ time: "2025-10-29 10:00 AM", location: "Los Angeles, CA", description: "Shipment received and processed." }, { time: "2025-10-31 04:00 PM", location: "Chicago, IL", description: "Departed for final destination." }] },
+            { id: "SHIP456", trackingId: "SHIP456", status: "Out for Delivery", origin: "London, UK", destination: "Paris, FR", expectedDelivery: "2025-10-31", events: [{ time: "2025-10-30 11:00 AM", location: "Paris, FR", description: "Arrived at local hub." }, { time: "2025-10-31 08:00 AM", location: "Paris, FR", description: "Out for delivery." }] },
+            { id: "DELIVERED789", trackingId: "DELIVERED789", status: "Delivered", origin: "Sydney, AU", destination: "Auckland, NZ", expectedDelivery: "2025-10-25", events: [{ time: "2025-10-25 09:00 PM", location: "Auckland, NZ", description: "Customs cleared." }, { time: "2025-10-25 11:30 AM", location: "Recipient Address", description: "Delivered." }] }
+        ];
+
+        /** Utility: Shows a custom modal instead of alert(). */
+        function showModal(title, message) {
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-message').textContent = message;
+            document.getElementById('custom-modal').classList.remove('hidden');
+        }
+
+        /** Utility: Returns current formatted time. */
+        function getCurrentTime() {
+            return new Date().toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' });
+        }
+        
+        /** Ensures the mock data is present in Firestore. */
+        async function saveMockShipmentData() {
+            const shipmentsRef = collection(db, collectionPath);
+            try {
+                // Check if any mock data exists using the first mock ID as the document ID
+                const docSnap = await getDoc(doc(shipmentsRef, MOCK_SHIPMENTS[0].trackingId));
+
+                if (!docSnap.exists()) {
+                    console.log("Populating mock shipment data...");
+                    for (const shipment of MOCK_SHIPMENTS) {
+                        const docRef = doc(shipmentsRef, shipment.trackingId);
+                        // Use trackingId as the document ID for easy lookup
+                        await setDoc(docRef, {...shipment, id: shipment.trackingId });
+                    }
+                    console.log("Mock data loaded successfully.");
+                } else {
+                    console.log("Mock data already exists.");
+                }
+            } catch (error) {
+                console.error("Error setting up mock data:", error);
+            }
+        }
+
+        /** Handles Firebase initialization and authentication. */
+        async function initFirebase() {
+            if (!firebaseConfig) {
+                console.error("Firebase config is missing.");
+                showModal("Configuration Error", "Firebase configuration is missing. Cannot initialize database.");
+                return;
+            }
+
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                // Sign in with custom token or anonymously
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        document.getElementById('currentUserId').textContent = userId;
+                        console.log("User authenticated. UID:", userId);
+                        await saveMockShipmentData(); // Load mock data after auth
+                    } else {
+                        console.log("No user authenticated. Using anonymous placeholder.");
+                    }
+                });
+            } catch (error) {
+                console.error("Error during Firebase setup:", error);
+                showModal("Authentication Error", `Failed to connect to Firebase: ${error.message}`);
+            }
+        }
+        
+        /** Switches between the 'trackingView' and 'adminView' */
+        window.switchView = function(viewId) {
+            const trackingView = document.getElementById('trackingView');
+            const adminView = document.getElementById('adminView');
+            
+            if (viewId === 'admin') {
+                trackingView.classList.add('hidden');
+                adminView.classList.remove('hidden');
+                
+                // If admin is authenticated, start fetching data
+                if (isAuthenticated) {
+                    fetchAdminShipments();
+                }
+            } else { // 'tracking' view
+                adminView.classList.add('hidden');
+                trackingView.classList.remove('hidden');
+            }
+            // Ensure we scroll to the top of the new view
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+
+        // --- PUBLIC TRACKING FUNCTIONS ---
+
+        /** Main function to track the shipment. */
+        window.trackShipment = async function() {
+            const trackingId = document.getElementById('trackingNumberInput').value.trim().toUpperCase();
+            const container = document.getElementById('trackingResultContainer');
+            const initialMessage = document.getElementById('initialMessage');
+            const trackButton = document.getElementById('trackButton');
+            const trackButtonText = document.getElementById('trackButtonText');
+
+            if (!trackingId) {
+                showModal("Input Required", "Please enter a tracking number to proceed.");
+                return;
+            }
+
+            if (!db) {
+                showModal("Database Error", "Database is not initialized. Please refresh and try again.");
+                return;
+            }
+            
+            // UI State: Loading
+            trackButtonText.textContent = 'Tracking...';
+            trackButton.disabled = true;
+            container.classList.add('hidden');
+            initialMessage.classList.add('hidden');
+
+            try {
+                const shipmentsRef = collection(db, collectionPath);
+                
+                // Get the document directly using the trackingId as the docId
+                const docRef = doc(shipmentsRef, trackingId);
+                const docSnap = await getDoc(docRef);
+
+                if (docSnap.exists()) {
+                    renderTrackingResult(docSnap.data());
+                } else {
+                    renderTrackingError(trackingId);
+                }
+
+            } catch (error) {
+                console.error("Error tracking shipment:", error);
+                showModal("Tracking Error", `An error occurred during tracking: ${error.message}`);
+                renderTrackingError(trackingId); // Show error UI state
+            } finally {
+                // UI State: Reset
+                trackButtonText.textContent = 'Track Shipment';
+                trackButton.disabled = false;
+                container.classList.remove('hidden');
+            }
+        }
+
+        /** Renders the tracking information on the page. */
+        function renderTrackingResult(shipment) {
+            const summaryDiv = document.getElementById('trackingSummary');
+            const timelineDiv = document.getElementById('trackingTimeline');
+            const messageP = document.getElementById('trackingMessage');
+            
+            let currentStatusClass = '';
+            if (shipment.status === 'Delivered') {
+                currentStatusClass = 'text-green-500';
+            } else if (shipment.status === 'Out for Delivery') {
+                currentStatusClass = 'text-red-500';
+            } else {
+                currentStatusClass = 'text-yellow-600';
+            }
+
+            summaryDiv.innerHTML = `
+                <div class="col-span-2 md:col-span-1 border-b pb-2">
+                    <p class="font-semibold text-gray-500">Tracking ID:</p>
+                    <p class="font-bold text-lg">${shipment.trackingId}</p>
+                </div>
+                <div class="col-span-2 md:col-span-1 border-b pb-2">
+                    <p class="font-semibold text-gray-500">Current Status:</p>
+                    <p class="font-bold text-lg ${currentStatusClass}">${shipment.status}</p>
+                </div>
+                <div class="border-b pb-2">
+                    <p class="font-semibold text-gray-500">Origin:</p>
+                    <p class="text-gray-700">${shipment.origin}</p>
+                </div>
+                <div class="border-b pb-2">
+                    <p class="font-semibold text-gray-500">Destination:</p>
+                    <p class="text-gray-700">${shipment.destination}</p>
+                </div>
+                <div class="col-span-2 border-b pb-2">
+                    <p class="font-semibold text-gray-500">Est. Delivery:</p>
+                    <p class="text-gray-700">${shipment.expectedDelivery}</p>
+                </div>
+            `;
+
+            // Build Timeline (Reverse order to show newest first)
+            timelineDiv.innerHTML = shipment.events.slice().reverse().map((event, index) => {
+                const isDelivered = (shipment.status === 'Delivered' && index === 0);
+                const isLast = index === 0;
+                let itemClass = '';
+                let dotIcon = 'radio';
+
+                if (isDelivered) {
+                    itemClass = 'delivered';
+                    dotIcon = 'check-circle';
+                } else if (isLast) {
+                    itemClass = 'active';
+                    dotIcon = 'truck';
+                }
+
+                return `
+                    <div class="tracking-timeline-item ${itemClass}">
+                        <div class="tracking-timeline-dot">
+                            <i data-lucide="${dotIcon}" class="w-4 h-4 ${isLast ? 'text-white' : 'text-red-500'}"></i>
+                        </div>
+                        <div class="pl-4">
+                            <p class="status-header text-base">${event.description}</p>
+                            <p class="text-gray-500 text-sm">${event.time} - ${event.location}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            messageP.textContent = `Tracking results for ID: ${shipment.trackingId}.`;
+            // Re-render lucide icons for the newly added elements
+            lucide.createIcons();
+        }
+
+        /** Renders the error state for an invalid tracking number. */
+        function renderTrackingError(trackingId) {
+            const container = document.getElementById('trackingResultContainer');
+            const summaryDiv = document.getElementById('trackingSummary');
+            const timelineDiv = document.getElementById('trackingTimeline');
+            const messageP = document.getElementById('trackingMessage');
+
+            container.classList.add('border-yellow-500'); 
+            container.classList.remove('border-red-500');
+
+            summaryDiv.innerHTML = `
+                <div class="col-span-2">
+                    <p class="font-semibold text-gray-500">Tracking ID:</p>
+                    <p class="font-bold text-lg text-yellow-600">${trackingId}</p>
+                </div>
+                <div class="col-span-2">
+                    <p class="font-semibold text-gray-500">Status:</p>
+                    <p class="font-bold text-lg text-yellow-600">Not Found</p>
+                </div>
+            `;
+
+            timelineDiv.innerHTML = `
+                <div class="text-center py-6 text-yellow-600 font-medium">
+                    <i data-lucide="help-circle" class="w-8 h-8 mx-auto mb-2"></i>
+                    <p>No shipment found with this tracking ID. Please check the number and try again.</p>
+                </div>
+            `;
+            messageP.textContent = `Could not find tracking data for ID: ${trackingId}.`;
+            lucide.createIcons();
+        }
+
+        // --- ADMIN PANEL FUNCTIONS ---
+
+        /** Logs the user into the mock admin panel. */
+        window.adminLogin = function() {
+            const password = document.getElementById('adminPassword').value;
+            if (password === ADMIN_PASSWORD) {
+                isAuthenticated = true;
+                document.getElementById('adminLoginContainer').classList.add('hidden');
+                document.getElementById('adminDashboard').classList.remove('hidden');
+                showModal("Success", "Welcome to the Admin Panel. You can now create and manage shipments.");
+                fetchAdminShipments(); // Start listening for data
+            } else {
+                showModal("Login Failed", "Incorrect password. Please try again.");
+            }
+        }
+
+        /** Creates a new shipment document in Firestore. */
+        window.createShipment = async function() {
+            const trackingId = document.getElementById('newTrackingId').value.trim().toUpperCase();
+            const origin = document.getElementById('newOrigin').value.trim();
+            const destination = document.getElementById('newDestination').value.trim();
+            const expectedDelivery = document.getElementById('newExpectedDelivery').value.trim();
+            const status = document.getElementById('newStatus').value;
+
+            if (!trackingId || !origin || !destination || !expectedDelivery) {
+                showModal("Creation Error", "All fields are required to create a new shipment.");
+                return;
+            }
+            
+            const initialEvent = {
+                time: getCurrentTime(),
+                location: origin,
+                description: `Shipment created with initial status: ${status}.`
+            };
+
+            const newShipment = {
+                id: trackingId, // Use tracking ID as the document ID
+                trackingId,
+                status,
+                origin,
+                destination,
+                expectedDelivery,
+                events: [initialEvent]
+            };
+
+            try {
+                const shipmentsRef = collection(db, collectionPath);
+                const docRef = doc(shipmentsRef, trackingId);
+                await setDoc(docRef, newShipment);
+
+                // Clear fields on success
+                document.getElementById('newTrackingId').value = '';
+                document.getElementById('newOrigin').value = '';
+                document.getElementById('newDestination').value = '';
+                document.getElementById('newExpectedDelivery').value = '';
+
+                showModal("Success", `Shipment **${trackingId}** created successfully! Status: ${status}`);
+            } catch (error) {
+                console.error("Error creating shipment:", error);
+                showModal("Database Error", `Failed to create shipment: ${error.message}. (Is tracking ID already in use?)`);
+            }
+        }
+
+        /** Updates the status and adds a new event to an existing shipment. */
+        window.updateShipmentStatus = async function(docId) {
+            const newStatus = document.getElementById(`status-select-${docId}`).value;
+            const location = document.getElementById(`location-input-${docId}`).value.trim();
+            const description = document.getElementById(`description-input-${docId}`).value.trim();
+            
+            if (!location || !description) {
+                showModal("Update Required", "Location and description are required for a status update.");
+                return;
+            }
+
+            try {
+                const shipmentsRef = collection(db, collectionPath);
+                const docRef = doc(shipmentsRef, docId);
+                
+                // Get current data to append the new event
+                const docSnap = await getDoc(docRef);
+                if (!docSnap.exists()) {
+                    showModal("Error", "Shipment not found for update.");
+                    return;
+                }
+                const shipment = docSnap.data();
+                const updatedEvents = [
+                    ...shipment.events,
+                    { time: getCurrentTime(), location, description }
+                ];
+                
+                // Update the document
+                await updateDoc(docRef, {
+                    status: newStatus,
+                    events: updatedEvents
+                });
+
+                // Clear input fields specific to this card (for a cleaner UX)
+                document.getElementById(`location-input-${docId}`).value = '';
+                document.getElementById(`description-input-${docId}`).value = '';
+                
+                showModal("Success", `Shipment **${docId}** updated to: ${newStatus}`);
+            } catch (error) {
+                console.error("Error updating shipment:", error);
+                showModal("Database Error", `Failed to update shipment: ${error.message}`);
+            }
+        }
+
+        /** Fetches all shipments and sets up a real-time listener for the Admin Panel. */
+        function fetchAdminShipments() {
+            const shipmentsRef = collection(db, collectionPath);
+            const listContainer = document.getElementById('shipmentsList');
+            
+            document.getElementById('loadingShipments').classList.remove('hidden');
+
+            // Use onSnapshot for real-time updates
+            onSnapshot(shipmentsRef, (snapshot) => {
+                const shipments = [];
+                snapshot.forEach((doc) => {
+                    shipments.push(doc.data());
+                });
+                
+                // Sort by ID for consistent display
+                shipments.sort((a, b) => a.trackingId.localeCompare(b.trackingId));
+                
+                renderAdminShipments(shipments);
+                document.getElementById('loadingShipments').classList.add('hidden');
+            }, (error) => {
+                console.error("Error listening to shipments:", error);
+                showModal("Database Error", "Failed to retrieve real-time shipment list.");
+                listContainer.innerHTML = `<p class="text-center p-6 text-red-500 bg-red-100 rounded-lg">Could not load shipments.</p>`;
+            });
+        }
+        
+        /** Renders the list of shipments in the admin dashboard. */
+        function renderAdminShipments(shipments) {
+            const listContainer = document.getElementById('shipmentsList');
+            if (shipments.length === 0) {
+                listContainer.innerHTML = '<p class="text-center p-6 text-gray-500 bg-white rounded-xl shadow-lg">No shipments found. Create one above!</p>';
+                return;
+            }
+
+            listContainer.innerHTML = shipments.map(shipment => {
+                const statusColor = shipment.status === 'Delivered' ? 'bg-green-100 text-green-700' : 
+                                    shipment.status === 'Out for Delivery' ? 'bg-red-100 text-red-700' :
+                                    'bg-yellow-100 text-yellow-700';
+                
+                const latestEvent = shipment.events.length > 0 ? shipment.events[shipment.events.length - 1].description : 'No events logged.';
+
+                return `
+                    <div class="bg-white p-6 rounded-xl shadow-lg border-l-8 border-red-500">
+                        <div class="flex justify-between items-start mb-3 border-b pb-2">
+                            <h4 class="text-xl font-bold text-gray-800">${shipment.trackingId}</h4>
+                            <span class="px-3 py-1 text-xs font-semibold rounded-full ${statusColor}">${shipment.status}</span>
+                        </div>
+                        
+                        <p class="text-sm text-gray-600 mb-2">
+                            <span class="font-semibold">Route:</span> ${shipment.origin} <i data-lucide="arrow-right" class="w-3 h-3 inline-block mx-1"></i> ${shipment.destination}
+                        </p>
+                        <p class="text-sm text-gray-600 mb-4">
+                            <span class="font-semibold">Latest Event:</span> ${latestEvent}
+                        </p>
+
+                        <!-- Status Update Form -->
+                        <div class="mt-4 pt-4 border-t border-gray-100">
+                            <h5 class="font-bold text-gray-700 mb-3">Update Status & Add Event</h5>
+                            <div class="space-y-3">
+                                <select id="status-select-${shipment.id}" class="w-full p-2 border rounded-lg bg-white">
+                                    <option value="In Transit" ${shipment.status === 'In Transit' ? 'selected' : ''}>In Transit</option>
+                                    <option value="Out for Delivery" ${shipment.status === 'Out for Delivery' ? 'selected' : ''}>Out for Delivery</option>
+                                    <option value="Delivered" ${shipment.status === 'Delivered' ? 'selected' : ''}>Delivered</option>
+                                    <option value="Delayed" ${shipment.status === 'Delayed' ? 'selected' : ''}>Delayed</option>
+                                    <option value="Pending" ${shipment.status === 'Pending' ? 'selected' : ''}>Pending</option>
+                                </select>
+                                <input type="text" id="location-input-${shipment.id}" placeholder="New Event Location (e.g., Dallas, TX)" class="w-full p-2 border rounded-lg">
+                                <input type="text" id="description-input-${shipment.id}" placeholder="New Event Description (e.g., Arrived at distribution center)" class="w-full p-2 border rounded-lg">
+                                <button onclick="updateShipmentStatus('${shipment.id}')"
+                                        class="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-2 rounded-lg transition duration-300">
+                                        Submit Update
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            lucide.createIcons(); // Redraw icons
+        }
+
+
+        // Initialize Firebase and load icons on window load
+        window.onload = function() {
+            initFirebase();
+            lucide.createIcons();
+            
+            // Default to 'tracking' view on load
+            switchView('tracking');
+        };
+
+    </script>
+</body>
+</html>
+
